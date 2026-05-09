@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biot-Savart Law 3D Simulation</title>
+    
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: #fdfbf7;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* Compact Scrollbar for Dashboard */
+        ::-webkit-scrollbar {
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+
+        /* Range Slider Styling */
+        input[type=range] {
+            width: 100%;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+            margin-top: 2px;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            background: #cbd5e1;
+            border-radius: 10px;
+            border: 1px solid #1e293b;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            appearance: none;
+            height: 16px;
+            width: 16px;
+            background: #fff;
+            border: 2px solid #1e293b;
+            border-radius: 50%;
+            margin-top: -6px;
+            box-shadow: 2px 2px 0px rgba(30,41,59,1);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:active {
+            transform: scale(0.9);
+            background: #fde047; /* yellow-300 */
+        }
+    </style>
+</head>
+<body style="background-image: radial-gradient(#cbd5e1 1px, transparent 0); background-size: 24px 24px;">
+
+    <!-- 3D Canvas -->
+    <div id="canvas-container"></div>
+    
+    <!-- Top Instructions (Unobtrusive) -->
+    <div class="absolute top-4 left-1/2 -translate-x-1/2 text-xs font-bold text-slate-600 tracking-widest uppercase pointer-events-none z-10 bg-white/70 px-4 py-1.5 rounded-full border border-slate-300 backdrop-blur-sm shadow-sm whitespace-nowrap">
+        Left Click: Rotate &nbsp;|&nbsp; Scroll: Zoom
+    </div>
+
+    <!-- UI Bottom Dashboard (Never stacks, scrolls horizontally on small screens) -->
+    <div class="absolute bottom-0 left-0 w-full bg-white/95 backdrop-blur-md border-t-4 border-slate-800 z-20 shadow-[0_-4px_0_rgba(30,41,59,0.1)] pointer-events-auto overflow-x-auto">
+        <div class="flex items-center justify-between min-w-[950px] p-3 mx-auto gap-6">
+            
+            <!-- 1. Left: Variables (Compact 2x2 Grid) -->
+            <div class="flex-shrink-0 w-[300px]">
+                <div class="font-black text-sm text-slate-800 tracking-widest uppercase border-b-2 border-slate-800 border-dashed mb-2 pb-1">Controls</div>
+                <div class="grid grid-cols-2 gap-x-4 gap-y-2">
+                    <div>
+                        <label class="flex justify-between font-bold text-xs">
+                            <span class="text-red-500">Current (I)</span>
+                            <span><span id="val-I">5.0</span> A</span>
+                        </label>
+                        <input type="range" id="slider-I" min="-10" max="10" step="0.1" value="5.0">
+                    </div>
+                    <div>
+                        <label class="flex justify-between font-bold text-xs">
+                            <span class="text-slate-500">Length (&delta;l)</span>
+                            <span><span id="val-L">2.0</span> mm</span>
+                        </label>
+                        <input type="range" id="slider-L" min="0.5" max="5" step="0.1" value="2.0">
+                    </div>
+                    <div>
+                        <label class="flex justify-between font-bold text-xs">
+                            <span class="text-orange-500">Distance (r)</span>
+                            <span><span id="val-R">5.0</span> cm</span>
+                        </label>
+                        <input type="range" id="slider-R" min="2" max="12" step="0.1" value="5.0">
+                    </div>
+                    <div>
+                        <label class="flex justify-between font-bold text-xs">
+                            <span class="text-slate-800">Angle (&theta;)</span>
+                            <span><span id="val-A">45</span>&deg;</span>
+                        </label>
+                        <input type="range" id="slider-A" min="0" max="360" step="1" value="45">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Center: Equation (Streamlined) -->
+            <div class="flex-shrink-0 flex flex-col items-center justify-center bg-slate-50 border-2 border-slate-800 rounded-lg px-6 py-2 shadow-[2px_2px_0px_rgba(30,41,59,1)]">
+                <div class="text-lg font-black tracking-tighter flex items-center justify-center gap-2 mb-1">
+                    <span class="text-blue-500">&delta;B</span> 
+                    <span class="text-slate-800">= K &middot;</span>
+                    <div class="flex flex-col items-center">
+                        <span class="border-b-2 border-slate-800 px-2 leading-none pb-0.5">
+                            <span class="text-red-500">I</span> &middot; 
+                            <span class="text-slate-500">&delta;l</span> &middot; 
+                            <span class="text-slate-800">sin(&theta;)</span>
+                        </span>
+                        <span class="text-orange-500 font-bold text-sm">r&sup2;</span>
+                    </div>
+                </div>
+                <div class="text-sm font-bold font-mono text-slate-600 flex items-center gap-3">
+                    <span class="text-blue-600 font-black"><span id="calc-result">&delta;B &propto; 0.28</span></span>
+                    <span>=</span>
+                    <span>(<span id="eq-i">5.0</span> &middot; <span id="eq-l">2.0</span> &middot; <span id="eq-a">0.71</span>) / <span id="eq-r2" class="text-orange-500">25.0</span></span>
+                </div>
+            </div>
+
+            <!-- 3. Right: Legend & Setup -->
+            <div class="flex-shrink-0 flex gap-4 items-end">
+                <div class="flex flex-col gap-1.5 border-r-2 border-slate-300 pr-4">
+                    <div class="flex items-center text-[10px] font-bold uppercase tracking-widest"><div class="w-3 h-3 bg-red-400 border border-slate-800 mr-1.5 rounded-sm"></div> Current (I)</div>
+                    <div class="flex items-center text-[10px] font-bold uppercase tracking-widest"><div class="w-3 h-3 bg-slate-400 border border-slate-800 mr-1.5 rounded-sm"></div> Wire (&delta;l)</div>
+                    <div class="flex items-center text-[10px] font-bold uppercase tracking-widest"><div class="w-3 h-3 bg-orange-400 border border-slate-800 mr-1.5 rounded-sm"></div> Vector (r)</div>
+                    <div class="flex items-center text-[10px] font-bold uppercase tracking-widest"><div class="w-3 h-3 bg-blue-400 border border-slate-800 mr-1.5 rounded-sm"></div> Field (&delta;B)</div>
+                </div>
+                
+                <div class="flex flex-col gap-2 w-[110px]">
+                    <div class="flex justify-between items-center bg-slate-100 px-2 py-1 rounded border border-slate-300">
+                        <span class="font-bold text-[10px] uppercase">Ring</span>
+                        <label class="relative flex items-center cursor-pointer">
+                            <input type="checkbox" id="toggle-ring" class="sr-only peer" checked />
+                            <div class="w-6 h-3 bg-white border border-slate-800 rounded-full peer-checked:bg-blue-400 transition-colors"></div>
+                            <div class="absolute left-[1px] top-[1px] w-2.5 h-2.5 bg-slate-800 rounded-full transition-transform peer-checked:translate-x-3"></div>
+                        </label>
+                    </div>
+                    <button id="btn-reset" class="py-1 px-2 bg-yellow-300 hover:bg-yellow-400 border-2 border-slate-800 rounded text-[10px] font-black uppercase tracking-widest shadow-[2px_2px_0px_rgba(30,41,59,1)] active:translate-y-px active:shadow-[0px_0px_0px_rgba(30,41,59,1)] transition-all">
+                        Reset View
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Load Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <script>
+        // -- PHYSICS CONSTANTS & VARIABLES --
+        const K_CONST = 10; 
+        let current_I = 5.0;
+        let length_dL = 2.0;
+        let radius_R = 5.0;
+        let angle_Theta = 45; // Degrees
+        
+        let showRing = true;
+
+        // -- SCENE SETUP --
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        // Shifted camera slightly higher
+        camera.position.set(10, 15, 18); 
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); 
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio); 
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true; 
+        controls.dampingFactor = 0.05;
+        controls.enablePan = false; // Disables right-click panning
+        controls.maxDistance = 100;
+        controls.minDistance = 2;
+        // Shift the focus center UP so the model isn't hiding behind the UI dock
+        controls.target.set(0, 2, 0); 
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            camera.position.set(10, 15, 18);
+            controls.target.set(0, 2, 0);
+            controls.update();
+        });
+
+        // -- LIGHTING --
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+        dirLight.position.set(10, 20, 15);
+        scene.add(dirLight);
+
+        const worldGroup = new THREE.Group();
+        // Shift entire world slightly up
+        worldGroup.position.y = 2;
+        scene.add(worldGroup);
+
+        // -- GAME-STYLE SILHOUETTE OUTLINE MATERIAL (Inverted Hull) --
+        const globalOutlineMat = new THREE.MeshBasicMaterial({ 
+            color: 0x1e293b, 
+            side: THREE.BackSide 
+        });
+
+        // -- TOON ARROW GENERATOR --
+        function createDynamicToonArrow(colorHex, shaftThickness = 0.08, headThickness = 0.25, isXRay = false) {
+            const group = new THREE.Group();
+            
+            const material = new THREE.MeshToonMaterial({ 
+                color: colorHex,
+                depthTest: !isXRay,
+                depthWrite: !isXRay
+            });
+            
+            const customOutlineMat = new THREE.MeshBasicMaterial({ 
+                color: 0x1e293b, 
+                side: THREE.BackSide,
+                depthTest: !isXRay,
+                depthWrite: !isXRay
+            });
+
+            const shaftGeo = new THREE.CylinderGeometry(shaftThickness, shaftThickness, 1, 32);
+            shaftGeo.translate(0, 0.5, 0); 
+            const shaft = new THREE.Mesh(shaftGeo, material);
+            if (isXRay) shaft.renderOrder = 999;
+            
+            const shaftOutline = new THREE.Mesh(shaftGeo, customOutlineMat);
+            shaftOutline.scale.set(1.4, 1.02, 1.4); 
+            if (isXRay) shaftOutline.renderOrder = 998;
+            shaft.add(shaftOutline);
+            group.add(shaft);
+
+            const headLengthBase = headThickness * 3;
+            const headGeo = new THREE.ConeGeometry(headThickness, headLengthBase, 32);
+            headGeo.translate(0, headLengthBase / 2, 0); 
+            const head = new THREE.Mesh(headGeo, material);
+            if (isXRay) head.renderOrder = 999;
+            
+            const headOutline = new THREE.Mesh(headGeo, customOutlineMat);
+            headOutline.scale.set(1.15, 1.05, 1.15); 
+            if (isXRay) headOutline.renderOrder = 998;
+            head.add(headOutline);
+            group.add(head);
+
+            return {
+                group: group,
+                setTransform: function(origin, dir, length) {
+                    group.position.copy(origin);
+                    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+                    group.quaternion.copy(quat);
+                    
+                    const actualLength = Math.max(0.01, length);
+                    const headLength = headLengthBase;
+                    const shaftLen = Math.max(0.001, actualLength - headLength);
+                    
+                    shaft.scale.y = shaftLen;
+                    head.position.y = shaftLen;
+                },
+                setVisible: function(isVisible) {
+                    group.visible = isVisible;
+                }
+            };
+        }
+
+        // -- VISUAL ELEMENTS --
+
+        const cylinderGeo = new THREE.CylinderGeometry(0.15, 0.15, 1, 32);
+        cylinderGeo.rotateZ(-Math.PI / 2); 
+        const cylinderMat = new THREE.MeshToonMaterial({ color: 0x94a3b8 }); 
+        const wireMesh = new THREE.Mesh(cylinderGeo, cylinderMat);
+        
+        const wireOutline = new THREE.Mesh(cylinderGeo, globalOutlineMat);
+        wireOutline.scale.set(1.02, 1.15, 1.15); 
+        wireMesh.add(wireOutline);
+        worldGroup.add(wireMesh);
+
+        const wireLineMat = new THREE.LineDashedMaterial({ color: 0x94a3b8, dashSize: 0.5, gapSize: 0.5 });
+        const wireLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-15, 0, 0), new THREE.Vector3(15, 0, 0)]);
+        const wireLine = new THREE.Line(wireLineGeo, wireLineMat);
+        wireLine.computeLineDistances();
+        worldGroup.add(wireLine);
+
+        // Current Arrow inside the wire
+        const currentArrow = createDynamicToonArrow(0xf87171, 0.04, 0.12, true); 
+        worldGroup.add(currentArrow.group);
+
+        const pGeo = new THREE.SphereGeometry(0.2, 32, 32);
+        const pMat = new THREE.MeshToonMaterial({ color: 0xf97316 }); 
+        const pointP = new THREE.Mesh(pGeo, pMat);
+        
+        const pOutline = new THREE.Mesh(pGeo, globalOutlineMat);
+        pOutline.scale.setScalar(1.15);
+        pointP.add(pOutline);
+        worldGroup.add(pointP);
+
+        const rLineMat = new THREE.LineDashedMaterial({ color: 0xf97316, dashSize: 0.3, gapSize: 0.2, linewidth: 2 });
+        const rLineGeo = new THREE.BufferGeometry();
+        const rLine = new THREE.Line(rLineGeo, rLineMat);
+        worldGroup.add(rLine);
+
+        const arcMat = new THREE.LineBasicMaterial({ color: 0x1e293b, linewidth: 2 });
+        const arcGeo = new THREE.BufferGeometry();
+        const arcLine = new THREE.Line(arcGeo, arcMat);
+        worldGroup.add(arcLine);
+
+        const bFieldArrow = createDynamicToonArrow(0x3b82f6, 0.1, 0.3); 
+        worldGroup.add(bFieldArrow.group);
+
+        const symmetryRingMat = new THREE.LineDashedMaterial({ color: 0x3b82f6, dashSize: 0.2, gapSize: 0.2, transparent: true, opacity: 0.6 });
+        const symmetryRingGeo = new THREE.BufferGeometry();
+        const symmetryRing = new THREE.Line(symmetryRingGeo, symmetryRingMat);
+        worldGroup.add(symmetryRing);
+
+        const gridHelper = new THREE.GridHelper(30, 30, 0x94a3b8, 0xe2e8f0);
+        gridHelper.position.y = -5;
+        worldGroup.add(gridHelper);
+
+        // -- LOGIC & PHYSICS UPDATE --
+        function updatePhysics() {
+            wireMesh.scale.x = length_dL;
+
+            const thetaRad = angle_Theta * (Math.PI / 180);
+
+            const pX = radius_R * Math.cos(thetaRad);
+            const pY = radius_R * Math.sin(thetaRad);
+            const posP = new THREE.Vector3(pX, pY, 0);
+            pointP.position.copy(posP);
+
+            rLineGeo.setFromPoints([new THREE.Vector3(0,0,0), posP]);
+            rLine.computeLineDistances(); 
+
+            const arcPoints = [];
+            const arcRadius = Math.min(2.0, radius_R * 0.5); 
+            for (let i = 0; i <= angle_Theta; i += 2) {
+                const rad = i * (Math.PI / 180);
+                arcPoints.push(new THREE.Vector3(arcRadius * Math.cos(rad), arcRadius * Math.sin(rad), 0));
+            }
+            arcGeo.setFromPoints(arcPoints);
+
+            const ringRadius = Math.abs(pY); 
+            
+            if (showRing && ringRadius > 0.05) {
+                symmetryRing.visible = true;
+                const ringPoints = [];
+                for (let i = 0; i <= 360; i += 5) {
+                    const rad = i * (Math.PI / 180);
+                    ringPoints.push(new THREE.Vector3(pX, ringRadius * Math.cos(rad), ringRadius * Math.sin(rad)));
+                }
+                symmetryRingGeo.setFromPoints(ringPoints);
+                symmetryRing.computeLineDistances();
+            } else {
+                symmetryRing.visible = false;
+            }
+
+            const currentDir = current_I >= 0 ? 1 : -1;
+            const vecDL = new THREE.Vector3(currentDir, 0, 0); 
+            const vecR_unit = posP.clone().normalize();
+            
+            const vecCross = new THREE.Vector3().crossVectors(vecDL, vecR_unit);
+            
+            const sinTheta = Math.sin(thetaRad);
+            const rSquared = radius_R * radius_R;
+            
+            const dB_magnitude = K_CONST * (Math.abs(current_I) * length_dL * Math.abs(sinTheta)) / rSquared;
+
+            if (dB_magnitude < 0.05) {
+                bFieldArrow.setVisible(false);
+            } else {
+                bFieldArrow.setVisible(true);
+                bFieldArrow.setTransform(posP, vecCross.normalize(), dB_magnitude);
+            }
+
+            // UI Update
+            document.getElementById('val-I').innerText = current_I.toFixed(1);
+            document.getElementById('val-L').innerText = length_dL.toFixed(1);
+            document.getElementById('val-R').innerText = radius_R.toFixed(1);
+            document.getElementById('val-A').innerText = angle_Theta;
+
+            document.getElementById('eq-i').innerText = Math.abs(current_I).toFixed(1);
+            document.getElementById('eq-l').innerText = length_dL.toFixed(1);
+            document.getElementById('eq-a').innerText = Math.abs(sinTheta).toFixed(2);
+            document.getElementById('eq-r2').innerText = rSquared.toFixed(1);
+            
+            const finalVal = (Math.abs(current_I) * length_dL * Math.abs(sinTheta)) / rSquared;
+            document.getElementById('calc-result').innerHTML = `&delta;B &propto; ${finalVal.toFixed(2)}`;
+        }
+
+        // -- EVENT LISTENERS --
+        document.getElementById('slider-I').addEventListener('input', (e) => { current_I = parseFloat(e.target.value); updatePhysics(); });
+        document.getElementById('slider-L').addEventListener('input', (e) => { length_dL = parseFloat(e.target.value); updatePhysics(); });
+        document.getElementById('slider-R').addEventListener('input', (e) => { radius_R = parseFloat(e.target.value); updatePhysics(); });
+        document.getElementById('slider-A').addEventListener('input', (e) => { angle_Theta = parseInt(e.target.value); updatePhysics(); });
+        
+        document.getElementById('toggle-ring').addEventListener('change', (e) => { 
+            showRing = e.target.checked; 
+            updatePhysics(); 
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }, false);
+
+        let lastTime = Date.now();
+        let arrowProgress = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update(); 
+            
+            const now = Date.now();
+            const dt = now - lastTime;
+            lastTime = now;
+
+            if (current_I !== 0) {
+                currentArrow.setVisible(true);
+                const speed = Math.abs(current_I) * 0.0005; 
+                arrowProgress += dt * speed;
+                if (arrowProgress > 1) arrowProgress -= 1; 
+
+                // Dynamic arrow length to ensure it never pokes out of the wire
+                const arrowLen = Math.min(0.8, length_dL * 0.8);
+                const travelDist = Math.max(0.01, length_dL - arrowLen);
+                const startX = -(travelDist / 2);
+                const endX = (travelDist / 2);
+                
+                let currentX = 0;
+                
+                if (current_I > 0) {
+                    currentX = startX + (endX - startX) * arrowProgress;
+                } else {
+                    currentX = endX - (endX - startX) * arrowProgress;
+                }
+                
+                const iDir = new THREE.Vector3(current_I > 0 ? 1 : -1, 0, 0);
+                
+                currentArrow.setTransform(new THREE.Vector3(currentX, 0.0, 0), iDir, arrowLen);
+            } else {
+                currentArrow.setVisible(false); 
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function() {
+            updatePhysics();
+            animate();
+        };
+    </script>
+</body>
+</html>
